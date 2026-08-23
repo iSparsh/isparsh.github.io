@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
+import { FileText } from "lucide-react";
 import { loadContent } from "@/utils/loadContent";
 import { Separator } from "@/components/ui/separator";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
 
 function ResearchPage() {
   const contentRef = useRef(null);
@@ -73,21 +75,21 @@ function ResearchPage() {
                 <CardContent>
                   <div className="prose prose-lg dark:prose-invert max-w-none">
                     {entry.paper && (
-                      <p className="text-foreground/90 mb-4 leading-relaxed font-semibold">
-                        <strong>Paper:</strong>{" "}
-                        {entry.paperFile ? (
-                          <a
-                            href={`${import.meta.env.BASE_URL}assets/${entry.paperFile}`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="underline underline-offset-2 hover:text-primary transition-colors"
-                          >
-                            {entry.paper}
-                          </a>
-                        ) : (
-                          entry.paper
-                        )}
+                      <p className="text-foreground/90 mb-2 leading-relaxed font-semibold">
+                        <strong>Paper:</strong> {entry.paper}
                       </p>
+                    )}
+                    {entry.paperFile && (
+                      <Button asChild variant="outline" size="sm" className="mb-4 not-prose">
+                        <a
+                          href={`${import.meta.env.BASE_URL}assets/${entry.paperFile}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          <FileText />
+                          View Paper (PDF)
+                        </a>
+                      </Button>
                     )}
                     <p className="text-foreground/90 mb-4 leading-relaxed">
                       {entry.description}

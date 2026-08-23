@@ -14,6 +14,16 @@
   },
   {
     "type": "research",
+    "title": "IB Diploma Programme Extended Essay, Computer Science HL",
+    "period": "September 2022 - May 2023",
+    "role": "Independent Researcher",
+    "paper": "Investigating the Effect of Custom Parameters of Convolutional Neural Networks on Accuracy and Training Time",
+    "paperFile": "cnn-hyperparameters-extended-essay.pdf",
+    "description": "This essay investigates how the hyperparameters epochs, batch size, and dropout affect the accuracy and training time of a convolutional neural network in detecting tumors in brain MRI scans. I designed and implemented a custom CNN (dubbed \"SMNet\") in Python and TensorFlow, trained on a public dataset of 3,264 MRI images spanning glioma, meningioma, and pituitary tumors, then systematically varied each hyperparameter to measure its effect on validation accuracy and training time, using both tabulated results and graphical analysis of accuracy/loss curves.",
+    "achievement": "The tuned model achieved 94.4% accuracy on the held-out test set, with epochs = 15, batch size = 64, and dropout = 0.5 identified as the optimal configuration balancing accuracy against training time."
+  },
+  {
+    "type": "research",
     "title": "Maharashtra Institute of Technology, Aurangabad, India",
     "period": "December 2021 - October 2022",
     "role": "Student Research Assistant",
