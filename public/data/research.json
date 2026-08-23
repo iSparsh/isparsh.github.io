@@ -8,6 +8,7 @@
     "role": "Student Research Assistant",
     "mentor": "Dr. Utkarsh Agrawal",
     "paper": "Detecting COVID-19 Infections from CT Scans Using a Convolutional Neural Network",
+    "paperFile": "covid19-ct-cnn.pdf",
     "description": "I was responsible for developing a custom CNN using Python and TensorFlow, which successfully achieved an accuracy of 97.3% on a public dataset.",
     "achievement": "This paper was entered into the iNSPIRE Competition."
   },

@@ -74,7 +74,19 @@ function ResearchPage() {
                   <div className="prose prose-lg dark:prose-invert max-w-none">
                     {entry.paper && (
                       <p className="text-foreground/90 mb-4 leading-relaxed font-semibold">
-                        <strong>Paper:</strong> {entry.paper}
+                        <strong>Paper:</strong>{" "}
+                        {entry.paperFile ? (
+                          <a
+                            href={`${import.meta.env.BASE_URL}assets/${entry.paperFile}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="underline underline-offset-2 hover:text-primary transition-colors"
+                          >
+                            {entry.paper}
+                          </a>
+                        ) : (
+                          entry.paper
+                        )}
                       </p>
                     )}
                     <p className="text-foreground/90 mb-4 leading-relaxed">
