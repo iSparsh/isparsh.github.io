@@ -33,6 +33,9 @@ export function play() {
   const floor = () => h - 36;
   const clampPaddle = () => { paddle.x = Math.max(paddle.w / 2, Math.min(w - paddle.w / 2, paddle.x)); };
 
+  // Down to just over half its width by the 45th bounce.
+  const sizePaddle = () => { paddle.w = Math.max(80, Math.min(110, w * 0.26)) * Math.max(0.55, 1 - score * 0.01); };
+
   function resize() {
     const box = $('.field').getBoundingClientRect();
     const scale = Math.min(devicePixelRatio || 1, 2);
@@ -40,7 +43,7 @@ export function play() {
     w = box.width; h = box.height;
     canvas.width = Math.round(w * scale); canvas.height = Math.round(h * scale);
     draw.setTransform(scale, 0, 0, scale, 0, 0);
-    paddle.w = Math.max(80, Math.min(110, w * 0.26));
+    sizePaddle();
     paddle.x = ratio ? paddle.x * ratio : w / 2;
     clampPaddle();
     ball.x = Math.max(ball.r, Math.min(w - ball.r, ball.x));
@@ -51,6 +54,7 @@ export function play() {
   function start() {
     score = 0;
     $('.score').textContent = '0';
+    sizePaddle();
     menu.hidden = true;
     Object.assign(ball, { x: w / 2, y: h * 0.25, vx: (Math.random() < 0.5 ? -1 : 1) * 130, vy: 240, turn: 0 });
     running = true;
@@ -82,7 +86,8 @@ export function play() {
     if (ball.vy > 0 && before <= line && ball.y >= line && Math.abs(ball.x - paddle.x) < paddle.w / 2 + ball.r * 0.6) {
       score += 1;
       $('.score').textContent = score;
-      const speed = Math.min(900, 280 + score * 22);
+      sizePaddle();
+      const speed = 280 + score * 26;
       const lean = Math.max(-1, Math.min(1, (ball.x - paddle.x) / (paddle.w / 2))) * 0.95;
       const angle = lean * 0.8 + (Math.random() - 0.5) * 0.12;
       ball.y = line;
