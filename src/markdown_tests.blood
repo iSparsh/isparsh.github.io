@@ -1,0 +1,54 @@
+namespace site
+
+test "links, bold text and escaping" {
+    assert inline("a [b](/c) d") == "a <a href=\"/c\">b</a> d"
+    assert inline("**x** & <y>") == "<strong>x</strong> &amp; &lt;y&gt;"
+    assert inline("unclosed [link") == "unclosed [link"
+    assert inline("two ** stars") == "two ** stars"
+}
+
+test "a header is split from the text" {
+    let page = parse_page("---\ntitle: One: two\ndate: 2026-12-30\n---\n\nHello\n")
+    assert page.title == "One: two"
+    assert page.date == "2026-12-30"
+    assert page.body.trim() == "Hello"
+}
+
+test "lines made only of links" {
+    assert only_links("[A](/a) [B](/b)")
+    assert !only_links("[A](/a), then more")
+    assert !only_links("[A](/a).")
+    assert !only_links("")
+}
+
+test "list entries take a year, a byline and links" {
+    let none = Map.new<str, str>()
+    let html = render("- 2025–26: Title\n  Someone.\n  What it is.\n  [PDF](/x.pdf)\n", none)
+    assert html.contains("<span class=\"year\">2025–26</span>")
+    assert html.contains("<span class=\"byline\">Someone.</span>")
+    assert html.contains("<span class=\"text\">What it is.</span>")
+    assert html.contains("<span class=\"links\"><a href=\"/x.pdf\">PDF</a></span>")
+}
+
+test "an icon is found by the name of the project" {
+    let icons = Map.new<str, str>()
+    icons.insert("sticky-notes", "<svg/>")
+    assert render("- [Sticky notes](/n)\n", icons).contains("<li><svg/><div")
+}
+
+test "tables become bars" {
+    let none = Map.new<str, str>()
+    let html = render("| Time | ms |\n| --- | --- |\n| Before | 17.79 |\n| **After** | 14.45 |\n", none)
+    assert html.contains("<figcaption>Time</figcaption>")
+    assert html.contains("--v:17.79")
+    assert html.contains("<span class=\"label hot\">After</span>")
+    assert !html.contains("---")
+}
+
+test "paths, dates and the current page" {
+    assert url_path("index") == "/"
+    assert url_path("writing/x") == "/writing/x/"
+    assert month_year("2026-12-30") == "December 2026"
+    assert nav("/writing/x/").contains("<a href=\"/writing/\" aria-current=\"true\">")
+    assert slug("Diffusion LLM engine") == "diffusion-llm-engine"
+}

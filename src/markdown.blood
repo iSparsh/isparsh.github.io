@@ -1,0 +1,207 @@
+/// The small part of Markdown this site uses: headings, paragraphs, links, bold,
+/// lists with a year or an icon, and tables that become dotted bars.
+namespace site
+
+@derive(Eq, Show)
+pub struct Page { pub title: str, pub description: str, pub date: str, pub body: str }
+
+/// Splits the `---` header from the text below it.
+pub fn parse_page(source: str) -> Page {
+    let page = Page { title: "", description: "", date: "", body: "" }
+    let fences: u64 = 0
+    for line in source.lines() {
+        if fences < 2 && line == "---" {
+            fences = fences + 1
+        } else if fences == 1 {
+            let at = line.find(": ") ?? line.len()
+            if at < line.len() {
+                let value = line[at + 2..line.len()].clone()
+                let key = line[0..at].clone()
+                if key == "title" { page.title = move value }
+                else if key == "description" { page.description = move value }
+                else if key == "date" { page.date = move value }
+            }
+        } else {
+            page.body.push(line)
+            page.body.push("\n")
+        }
+    }
+    page
+}
+
+pub fn escape(text: str) -> str {
+    text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
+}
+
+/// "Diffusion LLM engine" becomes "diffusion-llm-engine", the name of its icon file.
+pub fn slug(text: str) -> str {
+    let out = std.bytes.Bytes.new()
+    for i in 0..text.len() {
+        let b = text.byte(i)
+        if b >= 65u8 && b <= 90u8 { out.push_byte(b + 32u8) }
+        else if (b >= 97u8 && b <= 122u8) || (b >= 48u8 && b <= 57u8) { out.push_byte(b) }
+        else if b == 32u8 { out.push_byte(45u8) }
+    }
+    out.to_str() ?? ""
+}
+
+/// Links and bold text. Everything else is escaped.
+pub fn inline(text: str) -> str {
+    let out = ""
+    let at: u64 = 0
+    while at < text.len() {
+        let rest: view str = text[at..text.len()]
+        if rest.starts_with("**") {
+            let end = text.find_from("**", at + 2) ?? text.len()
+            if end < text.len() {
+                out.push("<strong>")
+                out.push(inline(text[at + 2..end]))
+                out.push("</strong>")
+                at = end + 2
+                continue
+            }
+        }
+        if rest.starts_with("[") {
+            let mid = text.find_from("](", at) ?? text.len()
+            let end = text.find_from(")", mid) ?? text.len()
+            if mid < end && end < text.len() {
+                out.push("<a href=\"")
+                out.push(escape(text[mid + 2..end].clone()))
+                out.push("\">")
+                out.push(inline(text[at + 1..mid]))
+                out.push("</a>")
+                at = end + 1
+                continue
+            }
+        }
+        let link = text.find_from("[", at + 1) ?? text.len()
+        let bold = text.find_from("**", at + 1) ?? text.len()
+        let next = std.num.min(link, bold)
+        out.push(escape(text[at..next].clone()))
+        at = next
+    }
+    out.replace("UW–Madison", "<span class=\"nowrap\">UW–Madison</span>")
+}
+
+/// The words of a title, without its link.
+pub fn plain(text: str) -> str {
+    if !text.starts_with("[") { return text.clone() }
+    let end = text.find("](") ?? text.len()
+    text[1..end].clone()
+}
+
+/// True when a line holds links and nothing else, like `[Code](…) [PDF](…)`.
+pub fn only_links(line: str) -> bool {
+    let at: u64 = 0
+    while at < line.len() {
+        if line.byte(at) != 91u8 { return false }
+        let mid = line.find_from("](", at) ?? line.len()
+        let end = line.find_from(")", mid) ?? line.len()
+        if end >= line.len() { return false }
+        at = end + 1
+        if at < line.len() {
+            if line.byte(at) != 32u8 { return false }
+            at = at + 1
+        }
+    }
+    line.len() > 0
+}
+
+pub fn starts_with_year(text: str) -> bool {
+    if text.len() < 6 { return false }
+    for i in 0u64..4u64 {
+        if text.byte(i) < 48u8 || text.byte(i) > 57u8 { return false }
+    }
+    (text.find(": ") ?? 99u64) < 14
+}
+
+/// One `- ` entry and the indented lines under it.
+fn render_item(lines: Vec<str>, icons: Map<str, str>) -> str {
+    let head = lines[0].clone()
+    let out = "<li>"
+    if starts_with_year(head) {
+        let at = head.find(": ") ?? 0u64
+        out.push("<span class=\"year\">${head[0..at]}</span>")
+        head = head[at + 2..head.len()].clone()
+    }
+    if icons.get_view(slug(plain(head))) is .Some(icon) { out.push(icon.trim()) }
+    out.push("<div class=\"item\"><span class=\"title\">${inline(head)}</span>")
+    let prose: u64 = 0
+    for i in 1..lines.len() { if !only_links(lines[i]) { prose = prose + 1 } }
+    let first = true
+    for i in 1..lines.len() {
+        let line = lines[i].clone()
+        let class = if only_links(line) { "links" } else if prose > 1 && first { "byline" } else { "text" }
+        out.push("<span class=\"${class}\">${inline(line)}</span>")
+        first = false
+    }
+    out.push("</div></li>\n")
+    out
+}
+
+/// A two-column table becomes a chart. A bold label is the highlighted bar.
+fn render_bars(rows: Vec<str>) -> str {
+    let out = "<figure class=\"bars\">"
+    for i in 0..rows.len() {
+        let cells = rows[i].split("|")
+        if i == 1 || cells.len() < 3 { continue }
+        let label = cells[1].trim().clone()
+        let value = cells[2].trim().clone()
+        if i == 0 {
+            out.push("<figcaption>${inline(label)}</figcaption><ul>\n")
+        } else {
+            let hot = label.starts_with("**")
+            let name = escape(label.replace("**", ""))
+            let class = if hot { "label hot" } else { "label" }
+            out.push("<li><span class=\"${class}\">${name}</span><span class=\"value\">${escape(value)} ms</span><span class=\"bar\" style=\"--v:${escape(value)}\"></span></li>\n")
+        }
+    }
+    out.push("</ul></figure>\n")
+    out
+}
+
+pub fn render(body: str, icons: Map<str, str>) -> str {
+    let out = ""
+    let lines = body.lines()
+    let i: u64 = 0
+    while i < lines.len() {
+        let line = lines[i].clone()
+        i = i + 1
+        if line.is_empty() { continue }
+        if line.starts_with("### ") {
+            out.push("<h3>${inline(line[4..line.len()])}</h3>\n")
+        } else if line.starts_with("## ") {
+            let title = line[3..line.len()].clone()
+            if icons.get_view(slug(title)) is .Some(icon) {
+                out.push("<h2 class=\"pinned\">${icon.trim()}${inline(title)}</h2>\n")
+            } else {
+                out.push("<h2>${inline(title)}</h2>\n")
+            }
+        } else if line.starts_with("- ") {
+            out.push("<ul class=\"list\">\n")
+            i = i - 1
+            while i < lines.len() && lines[i].starts_with("- ") {
+                let item: Vec<str> = [lines[i][2..lines[i].len()].clone()]
+                i = i + 1
+                while i < lines.len() && lines[i].starts_with("  ") {
+                    item.push(lines[i].trim().clone())
+                    i = i + 1
+                }
+                out.push(render_item(item, icons))
+            }
+            out.push("</ul>\n")
+        } else if line.starts_with("|") {
+            let rows: Vec<str> = [line.clone()]
+            while i < lines.len() && lines[i].starts_with("|") {
+                rows.push(lines[i].clone())
+                i = i + 1
+            }
+            out.push(render_bars(rows))
+        } else if only_links(line) {
+            out.push("<p class=\"links\">${inline(line)}</p>\n")
+        } else {
+            out.push("<p>${inline(line)}</p>\n")
+        }
+    }
+    out
+}

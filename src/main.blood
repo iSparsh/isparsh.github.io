@@ -1,0 +1,117 @@
+/// Builds sparshmishra.com: reads `content/`, writes plain HTML to `docs/`.
+namespace site
+
+pub const ORIGIN: str = "https://sparshmishra.com"
+
+struct Section { name: str, path: str }
+
+fn sections() -> Vec<Section> {
+    [
+        Section { name: "Sparsh Mishra", path: "/" },
+        Section { name: "Projects", path: "/projects/" },
+        Section { name: "Research", path: "/research/" },
+        Section { name: "Writing", path: "/writing/" },
+        Section { name: "About", path: "/about/" },
+    ]
+}
+
+/// `index` lives at `/`, `about` at `/about/`, and the 404 page at `/404.html`.
+pub fn url_path(name: str) -> str {
+    if name == "index" { return "/" }
+    if name == "404" { return "/404.html" }
+    "/${name}/"
+}
+
+pub fn nav(path: str) -> str {
+    let out = ""
+    for s in sections() {
+        let current = if s.path == path { " aria-current=\"page\"" }
+            else if s.path != "/" && path.starts_with(s.path) { " aria-current=\"true\"" }
+            else { "" }
+        out.push("<a href=\"${s.path}\"${current}>${s.name}</a>")
+    }
+    out
+}
+
+/// "2026-12-30" becomes "December 2026".
+pub fn month_year(date: str) -> str {
+    let months = "January February March April May June July August September October November December".split(" ")
+    let parts = date.split("-")
+    if parts.len() != 3 { return date.clone() }
+    let m = std.num.parse_u64(parts[1]) ?? 0u64
+    if m < 1 || m > 12 { return date.clone() }
+    "${months[m - 1]} ${parts[0]}"
+}
+
+fn read_icons() -> Map<str, str> needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let icons = Map.new<str, str>()
+    for entry in std.sys.Fs.list("icons")? {
+        if entry.name.ends_with(".svg") {
+            icons.insert(entry.name[0..entry.name.len() - 4].clone(), std.sys.Fs.read_text("icons/${entry.name}")?)
+        }
+    }
+    icons
+}
+
+fn copy_tree(source: str, target: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    std.sys.Fs.make_dir_all(target)?
+    for entry in std.sys.Fs.list(source)? {
+        let path = "${source}/${entry.name}"
+        if entry.kind is .Dir { copy_tree(path, "${target}/${entry.name}")? }
+        else { std.sys.Fs.write("${target}/${entry.name}", std.sys.Fs.read(path)?)? }
+    }
+}
+
+struct Site { page: str, hero: str, icons: Map<str, str>, sitemap: str }
+
+fn build_page(mut site: Site, name: str) needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let source = std.sys.Fs.read_text("content/${name}.md")?
+    let page = parse_page(source)
+    let path = url_path(name)
+    let home = name == "index"
+    let content = render(page.body, site.icons)
+    let heading = if home { site.hero.clone() }
+        else if page.date.is_empty() { "<h1>${escape(page.title)}</h1>" }
+        else { "<h1>${escape(page.title)}</h1>\n<p class=\"date\"><time datetime=\"${page.date}\">${month_year(page.date)}</time></p>" }
+    let title = if home { page.title.clone() } else { "${page.title} · Sparsh Mishra" }
+    let class = if home { "home" } else { slug(page.title) }
+    let html = site.page
+        .replace("{{title}}", escape(title))
+        .replace("{{description}}", escape(page.description))
+        .replace("{{url}}", "${ORIGIN}${path}")
+        .replace("{{markdown}}", "/${name}.md")
+        .replace("{{class}}", class)
+        .replace("{{nav}}", nav(path))
+        .replace("{{heading}}", heading)
+        .replace("{{body}}", content.trim())
+
+    let file = if home { "docs/index.html" } else if name == "404" { "docs/404.html" } else { "docs/${name}/index.html" }
+    if !home && name != "404" { std.sys.Fs.make_dir_all("docs/${name}")? }
+    std.sys.write_text(file, html)?
+    std.sys.write_text("docs/${name}.md", "# ${page.title}\n${page.body}")?
+
+    if name != "404" { site.sitemap.push("<url><loc>${ORIGIN}${path}</loc></url>\n") }
+}
+
+fn build() needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    if std.sys.Fs.exists("docs")? { std.sys.Fs.remove_tree("docs")? }
+    copy_tree("static", "docs")?
+    let icons = read_icons()?
+    let hero = std.sys.Fs.read_text("templates/hero.html")?
+    for name in ["email", "github", "linkedin"] {
+        if icons.get_view(name) is .Some(icon) { hero = hero.replace("{{icon:${name}}}", icon.trim()) }
+    }
+    let site = Site { page: std.sys.Fs.read_text("templates/page.html")?, hero: move hero, icons: move icons, sitemap: "" }
+    for name in ["index", "projects", "research", "writing", "about", "404"] { build_page(mut site, name)? }
+
+    for entry in std.sys.Fs.list("content/writing")? {
+        if entry.name.ends_with(".md") { build_page(mut site, "writing/${entry.name[0..entry.name.len() - 3]}")? }
+    }
+
+    std.sys.write_text("docs/sitemap.xml", "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n${site.sitemap}</urlset>\n")?
+    std.sys.write_text("docs/robots.txt", "User-agent: *\nAllow: /\nSitemap: ${ORIGIN}/sitemap.xml\n")?
+}
+
+pub fn main() needs {} fails { std.sys.IoError, std.Malformed } {
+    provide { std.sys.Host } { build()? }
+}

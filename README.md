@@ -1,16 +1,20 @@
-# React + Vite
+# sparshmishra.com
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+My website. Every page is a Markdown file in `content/`, and a small program written in
+[Blood](https://blood-lang.org) turns them into plain HTML in `docs/`, which GitHub Pages serves.
 
-Currently, two official plugins are available:
+```sh
+blood test               # check the generator
+blood run --release      # rebuild docs/
+python3 -m http.server -d docs   # look at it on http://localhost:8000
+```
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) (or [oxc](https://oxc.rs) when used in [rolldown-vite](https://vite.dev/guide/rolldown)) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+Needs Blood 0.0.26.
 
-## React Compiler
+- `content/` holds the pages. A new file in `content/writing/` becomes a post;
+  link it from `content/writing.md` and `content/index.md`.
+- `icons/` holds one SVG per project, named after it: "Sticky notes" uses `sticky-notes.svg`.
+- `static/` is copied as it is: styles, scripts, PDFs, and the font.
+- `docs/` is rebuilt from scratch each time, so don't edit it by hand.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+The font is [OpenMono Kinky](https://github.com/anomalyco/openmono), under the SIL Open Font License.

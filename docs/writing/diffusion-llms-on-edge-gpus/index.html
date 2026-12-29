@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Making diffusion LLMs fast on edge GPUs · Sparsh Mishra</title>
+<meta name="description" content="When a diffusion model beats an ordinary one, when it doesn’t, and how we sped it up.">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#141414">
+<link rel="canonical" href="https://sparshmishra.com/writing/diffusion-llms-on-edge-gpus/">
+<meta property="og:title" content="Making diffusion LLMs fast on edge GPUs · Sparsh Mishra">
+<meta property="og:description" content="When a diffusion model beats an ordinary one, when it doesn’t, and how we sped it up.">
+<meta property="og:url" content="https://sparshmishra.com/writing/diffusion-llms-on-edge-gpus/">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://sparshmishra.com/assets/avatar.jpg">
+<meta name="twitter:card" content="summary">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="alternate" href="/writing/diffusion-llms-on-edge-gpus.md" type="text/markdown">
+<link rel="preload" href="/assets/openmono-kinky.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body class="making-diffusion-llms-fast-on-edge-gpus">
+<a class="skip" href="#main">Skip to content</a>
+<nav aria-label="Main"><a href="/">Sparsh Mishra</a><a href="/projects/">Projects</a><a href="/research/">Research</a><a href="/writing/" aria-current="true">Writing</a><a href="/about/">About</a></nav>
+<main id="main">
+<h1>Making diffusion LLMs fast on edge GPUs</h1>
+<p class="date"><time datetime="2026-12-30">December 2026</time></p>
+<p>For <a href="https://www.linkedin.com/in/tsung-wei-huang-44bba087/">Prof. Tsung-Wei Huang</a>’s high-performance computing course, my team and I ran a diffusion language model on a laptop GPU. On paper, it should’ve been faster than the ordinary model it was built from. With the software that already existed, that was only true on math problems. On prose, it was slower.</p>
+<h3>Why it should be fast</h3>
+<p>An ordinary language model writes one token per pass, and every pass reads all of its weights from memory. On my RTX 4060, that takes about 13 ms. The GPU spends most of it waiting on memory, not computing.</p>
+<p>A diffusion model predicts a block of 32 tokens in the same pass. The weights have to be read either way, so the other 31 predictions cost only about 6% more.</p>
+<h3>Where the time went</h3>
+<p>Profiling the PyTorch version showed about 1,450 kernel launches per pass, with the CPU and GPU stopping to wait for each other. That made an engine built just for diffusion the natural next step.</p>
+<p>I built the core of the engine. It keeps the cache in one fixed place and records a whole pass, so it can be replayed with a single call. Munasib and Sadman then wrote our own kernels for attention and the smaller steps, which cut launches to 306.</p>
+<figure class="bars"><figcaption>Time per pass</figcaption><ul>
+<li><span class="label">Hugging Face reference</span><span class="value">17.79 ms</span><span class="bar" style="--v:17.79"></span></li>
+<li><span class="label">Fixed cache and CUDA Graphs</span><span class="value">16.92 ms</span><span class="bar" style="--v:16.92"></span></li>
+<li><span class="label hot">Our kernels and packed weights</span><span class="value">14.45 ms</span><span class="bar" style="--v:14.45"></span></li>
+<li><span class="label">Reading the weights</span><span class="value">13.31 ms</span><span class="bar" style="--v:13.31"></span></li>
+</ul></figure>
+<h3>What we found</h3>
+<p>On math problems, our engine was almost twice as fast as the ordinary model. On prose it was only 6% faster, because the next few words are much harder to guess.</p>
+<p>The ordinary model was also 11 to 16 points more accurate, even before we changed anything. Faster kernels can’t fix that.</p>
+<p>I also lost some time to my own laptop. Switching from the Performance power profile to Balanced slowed everything down by about 25%.</p>
+<h3>Future work</h3>
+<p>The model only keeps a token once it’s confident enough. Lowering that threshold from 1 to 0.8 made decoding about 2.5 times faster with no further loss in accuracy. Any lower and accuracy fell. I’d like to see if a threshold that adapts as it goes can avoid that drop.</p>
+<p>I built this with <a href="https://github.com/Aisha630">Ayesha Shafique</a>, <a href="https://github.com/MSadmanSakib">M Sadman Sakib</a> and <a href="https://github.com/munasib03">Munasib Ilham</a>.</p>
+<p class="links"><a href="/assets/diffusion-llm-final-report.pdf">Full report</a> <a href="https://github.com/iSparsh/dLLM-inference-engine">Code</a></p>
+</main>
+<footer><a href="/writing/diffusion-llms-on-edge-gpus.md" aria-label="This page as Markdown">Markdown</a> <span class="made">made with <a href="https://blood-lang.org">blood</a></span></footer>
+</body>
+</html>
